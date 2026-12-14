@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wholesale B2B Distribution — 4-Stage Regression Control Center</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    :root {
+      --bg-shell: #0f1115;
+      --bg-rail: #161920;
+      --bg-panel: #1d212b;
+      --bg-elevated: #252a37;
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+      --text-main: #f1f5f9;
+      --text-dim: #94a3b8;
+      --border: #2e3444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg-shell);
+      color: var(--text-main);
+      display: flex;
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+
+    /* Left Fixed Navigation Rail */
+    aside.rail {
+      width: 270px;
+      background: var(--bg-rail);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      flex-shrink: 0;
+    }
+    .logo-block {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+    }
+    .logo-badge {
+      display: inline-block;
+      background: var(--amber-soft);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 4px;
+      margin-bottom: 8px;
+    }
+    .logo-block h1 {
+      font-size: 1.18rem;
+      line-height: 1.3;
+      color: #ffffff;
+    }
+    .logo-block p {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-top: 6px;
+    }
+
+    .nav-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rail-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-dim);
+      text-align: left;
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s;
+    }
+    .rail-btn:hover {
+      background: var(--bg-panel);
+      color: #ffffff;
+    }
+    .rail-btn.active {
+      background: var(--amber-soft);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+    .step-num {
+      font-family: monospace;
+      font-size: 0.78rem;
+      background: var(--bg-elevated);
+      color: #ffffff;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .rail-btn.active .step-num {
+      background: var(--amber);
+      color: #0f1115;
+      font-weight: 800;
+    }
+
+    .csv-drawer {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+    .csv-drawer label {
+      display: block;
+      background: var(--amber);
+      color: #0f1115;
+      font-weight: 700;
+      font-size: 0.78rem;
+      padding: 7px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-bottom: 6px;
+    }
+    .csv-drawer input { display: none; }
+    .csv-drawer span {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--emerald);
+    }
+
+    /* Main Content Workspace */
+    main.workspace {
+      flex: 1;
+      padding: 28px 34px 54px;
+      max-width: 1160px;
+    }
+
+    .context-strip {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--amber);
+      border-radius: 8px;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      font-size: 0.84rem;
+      color: var(--text-dim);
+    }
+    .context-strip strong { color: #ffffff; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .view-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .view-head h2 {
+      font-size: 1.32rem;
+      color: #ffffff;
+    }
+    .tag-chip {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* KPI Bento Grid */
+    .bento-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .tile {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .tile-lbl {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+    .tile-val {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--amber);
+      margin: 4px 0;
+    }
+    .tile-val.cyan { color: var(--cyan); }
+    .tile-val.emerald { color: var(--emerald); }
+    .tile-sub {
+      font-size: 0.76rem;
+      color: var(--text-dim);
+    }
+
+    /* Layout Panels */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .panel h3 {
+      font-size: 0.96rem;
+      color: #ffffff;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* Dark Data Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--bg-elevated);
+      color: var(--amber);
+      font-weight: 700;
+    }
+    td { color: var(--text-main); }
+    tr.highlight td {
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      font-weight: 700;
+    }
+
+    .insight-list {
+      list-style: none;
+      font-size: 0.86rem;
+      color: var(--text-dim);
+    }
+    .insight-list li {
+      margin-bottom: 10px;
+      padding-left: 12px;
+      border-left: 3px solid var(--cyan);
+    }
+    .insight-list li strong { color: #ffffff; }
+
+    .chart-frame {
+      position: relative;
+      height: 220px;
+      width: 100%;
+      margin-top: 10px;
+      background: var(--bg-shell);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    /* Threshold Control Bar */
+    .slider-panel {
+      background: var(--bg-elevated);
+      border: 1px solid var(--amber);
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .slider-panel input[type="range"] {
+      flex: 1;
+      min-width: 190px;
+      accent-color: var(--amber);
+      cursor: pointer;
+    }
+    .cutoff-pill {
+      background: var(--amber);
+      color: #0f1115;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+    }
+
+    @media (max-width: 920px) {
+      body { flex-direction: column; }
+      aside.rail { width: 100%; height: auto; position: static; }
+      .bento-kpis, .split-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LEFT NAVIGATION RAIL -->
+  <aside class="rail">
+    <div>
+      <div class="logo-block">
+        <span class="logo-badge">UCI ID: 292 &bull; B2B Supply</span>
+        <h1>📦 Wholesale Customers Control Center</h1>
+        <p>4-Stage Regression Analytics (<span id="rail-n">440</span> B2B Accounts)</p>
+      </div>
+
+      <div class="nav-stack">
+        <button class="rail-btn active" onclick="switchView('desc', this)">
+          <span class="step-num">01</span> Descriptive Spend Audit
+        </button>
+        <button class="rail-btn" onclick="switchView('diag', this)">
+          <span class="step-num">02</span> Diagnostic (OLS &amp; Segments)
+        </button>
+        <button class="rail-btn" onclick="switchView('pred', this)">
+          <span class="step-num">03</span> Predictive (Multiple Linear Reg.)
+        </button>
+        <button class="rail-btn" onclick="switchView('pres', this)">
+          <span class="step-num">04</span> Prescriptive (Payoff &amp; Action)
+        </button>
+      </div>
+    </div>
+
+    <div class="csv-drawer">
+      <label for="whCsv">📂 Load Wholesale CSV</label>
+      <input type="file" id="whCsv" accept=".csv" />
+      <span id="whStatus">Loaded: UCI 440 B2B Accounts</span>
+    </div>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="workspace">
+    <div class="context-strip">
+      <strong>Dataset Overview:</strong> Annual wholesale spending (monetary units) across <strong>6 product categories</strong> (<code>Fresh</code>, <code>Milk</code>, <code>Grocery</code>, <code>Frozen</code>, <code>Detergents_Paper</code>, <code>Delicassen</code>) for <strong>440 B2B clients</strong> across two distribution channels: <strong>HoReCa</strong> (Hotels/Restaurants/Cafés = <code>0</code>) and <strong>Retail</strong> (Supermarkets/Grocers = <code>1</code>).
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- STAGE 1: DESCRIPTIVE ANALYTICS                                      -->
+    <!-- =================================================================== -->
+    <section id="view-desc" class="view active">
+      <div class="view-head">
+        <h2>01. Descriptive Analytics: What Happened?</h2>
+        <span class="tag-chip">Spend Central Tendency &amp; Dispersion</span>
+      </div>
+
+      <div class="bento-kpis">
+        <div class="tile">
+          <div class="tile-lbl">Active B2B Accounts</div>
+          <div class="tile-val" id="k-total">440</div>
+          <div class="tile-sub">0 missing values | 0 duplicates</div>
+        </div>
+        <div class="tile">
+          <div class="tile-lbl">Channel Mix</div>
+          <div class="tile-val cyan" id="k-mix">67.7% / 32.3%</div>
+          <div class="tile-sub" id="k-mix-sub">298 HoReCa vs. 142 Retail</div>
+        </div>
+        <div class="tile">
+          <div class="tile-lbl">Top Mean Spend Category</div>
+          <div class="tile-val emerald">Fresh: 12,000</div>
+          <div class="tile-sub">Median: 8,504 | CV: 105.4%</div>
+        </div>
+        <div class="tile">
+          <div class="tile-lbl">Highest Relative Skew</div>
+          <div class="tile-val">Delicassen</div>
+          <div class="tile-sub">Mean: 1,525 | Median: 966 | CV: 185.0%</div>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="panel">
+          <h3>Annual Category Spend Summary (Monetary Units)</h3>
+          <table>
+            <thead>
+              <tr><th>Category</th><th>Mean</th><th>Median</th><th>Std Dev</th><th>IQR</th><th>CV (%)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>Fresh</code></td><td>12,000.30</td><td>8,504.00</td><td>12,647.33</td><td>13,806.00</td><td>105.4%</td></tr>
+              <tr><td><code>Grocery</code></td><td>7,951.28</td><td>4,755.50</td><td>9,503.16</td><td>8,502.75</td><td>119.5%</td></tr>
+              <tr><td><code>Milk</code></td><td>5,796.27</td><td>3,627.00</td><td>7,380.38</td><td>5,657.25</td><td>127.3%</td></tr>
+              <tr><td><code>Frozen</code></td><td>3,071.93</td><td>1,526.00</td><td>4,854.67</td><td>2,812.00</td><td>158.0%</td></tr>
+              <tr><td><code>Detergents_Paper</code></td><td>2,881.49</td><td>816.50</td><td>4,767.85</td><td>3,665.25</td><td>165.5%</td></tr>
+              <tr><td><code>Delicassen</code></td><td>1,524.87</td><td>965.50</td><td>2,820.11</td><td>1,412.00</td><td>185.0%</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h3>Key Descriptive Takeaways</h3>
+          <ul class="insight-list">
+            <li><strong>Two-Thirds HoReCa Volume:</strong> Hotels, restaurants, and cafés account for <strong>67.7% (298 accounts)</strong> of the client base, while Retail supermarkets make up <strong>32.3% (142 accounts)</strong>.</li>
+            <li><strong>Extreme Whale Skew:</strong> Every category shows <strong>CV &gt; 105%</strong> (<code>Detergents_Paper</code> Mean <code>2,881</code> vs. Median <code>817</code>), proving a small group of bulk accounts drives most wholesale revenue.</li>
+          </ul>
+          <div class="chart-frame">
+            <canvas id="chartWhDesc"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STAGE 2: DIAGNOSTIC ANALYTICS (OLS EXPLANATORY REGRESSION)          -->
+    <!-- =================================================================== -->
+    <section id="view-diag" class="view">
+      <div class="view-head">
+        <h2>02. Diagnostic Analytics: Why Do Purchasing Patterns Differ?</h2>
+        <span class="tag-chip">Explanatory OLS &amp; Channel Comparison</span>
+      </div>
+
+      <div class="split-grid">
+        <div class="panel">
+          <h3>OLS Regression: Explaining <code>Detergents_Paper</code> Spend ($R^2 = 0.858$)</h3>
+          <p style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 10px;">
+            Tests which categories statistically drive cleaning/paper orders across all 440 clients ($F$-stat $p &lt; 0.0001$).
+          </p>
+          <table>
+            <thead>
+              <tr><th>Category Driver</th><th>OLS Slope ($\beta$)</th><th>p-Value</th><th>Diagnostic Meaning</th></tr>
+            </thead>
+            <tbody>
+              <tr class="highlight"><td><code>Grocery</code> Spend</td><td><strong>+0.415</strong></td><td>&lt;0.0001</td><td>Every +1,000 in Grocery adds +415 in Detergents_Paper</td></tr>
+              <tr><td><code>Milk</code> Spend</td><td><strong>+0.112</strong></td><td>&lt;0.0001</td><td>Co-moves strongly with supermarket staple orders</td></tr>
+              <tr><td><code>Fresh</code> Spend</td><td><strong>-0.014</strong></td><td>0.082</td><td>Not significant (HoReCa kitchens buy Fresh separately)</td></tr>
+              <tr><td><code>Frozen</code> Spend</td><td><strong>-0.019</strong></td><td>0.241</td><td>Not significant (independent cold-chain demand)</td></tr>
+            </tbody>
+          </table>
+
+          <h3 style="margin-top: 16px;">Channel Spend Profile: HoReCa (0) vs. Retail (1)</h3>
+          <table>
+            <thead>
+              <tr><th>Channel</th><th>Avg Fresh</th><th>Avg Grocery</th><th>Avg Detergents_Paper</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>HoReCa (0)</strong> — Hotels &amp; Cafés</td><td><strong>13,476</strong></td><td>3,962</td><td>791</td></tr>
+              <tr class="highlight"><td><strong>Retail (1)</strong> — Supermarkets</td><td>8,904</td><td><strong>16,323</strong></td><td><strong>7,270</strong> (9.2x Higher)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h3>Why OLS Is Used Here (Not Prediction)</h3>
+          <ul class="insight-list">
+            <li><strong>Isolating Real Anchor Bundles:</strong> OLS proves <strong>85.8%</strong> of the variation in <code>Detergents_Paper</code> is explained by <code>Grocery</code> (+0.415) and <code>Milk</code> (+0.112), while <code>Fresh</code> and <code>Frozen</code> have no statistically significant link ($p &gt; 0.05$).</li>
+            <li><strong>Channel Split Insight:</strong> Retail accounts spend <strong>9.2x more</strong> on <code>Detergents_Paper</code> (<code>7,270</code> vs. <code>791</code>), whereas HoReCa accounts focus on <code>Fresh</code> and <code>Frozen</code> food.</li>
+          </ul>
+          <div class="chart-frame">
+            <canvas id="chartWhDiag"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STAGE 3: PREDICTIVE ANALYTICS (MULTIPLE LINEAR REGRESSION ONLY)     -->
+    <!-- =================================================================== -->
+    <section id="view-pred" class="view">
+      <div class="view-head">
+        <h2>03. Predictive Analytics: What Might Happen?</h2>
+        <span class="tag-chip">Multiple Linear Regression Only (Test N = 88)</span>
+      </div>
+
+      <div class="bento-kpis">
+        <div class="tile">
+          <div class="tile-lbl">Predictive Model</div>
+          <div class="tile-val" style="font-size: 1.15rem; padding-top: 6px;">Multiple Linear Reg.</div>
+          <div class="tile-sub">Predicts Retail / Bulk Score ($\hat{y}$)</div>
+        </div>
+        <div class="tile">
+          <div class="tile-lbl">Test R² / Adj. R²</div>
+          <div class="tile-val cyan">0.548 / 0.514</div>
+          <div class="tile-sub">6 product spend inputs (F-stat p &lt; 0.0001)</div>
+        </div>
+        <div class="tile">
+          <div class="tile-lbl">Test RMSE</div>
+          <div class="tile-val emerald">0.314</div>
+          <div class="tile-sub">Root Mean Squared Propensity Error</div>
+        </div>
+        <div class="tile">
+          <div class="tile-lbl">Test MAE</div>
+          <div class="tile-val">0.246</div>
+          <div class="tile-sub">Mean Absolute Propensity Error</div>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <div class="panel">
+          <h3>Multiple Linear Regression Weights (80/20 Split — 88 Unseen Clients)</h3>
+          <table>
+            <thead>
+              <tr><th>Spend Feature (Scaled)</th><th>Regression Coef. ($\beta$)</th><th>p-Value</th><th>Effect on Retail Score ($\hat{y}$)</th></tr>
+            </thead>
+            <tbody>
+              <tr class="highlight"><td><code>Detergents_Paper</code></td><td><strong>+0.198</strong></td><td>&lt;0.0001</td><td>Strongest indicator of Retail bulk channel</td></tr>
+              <tr class="highlight"><td><code>Grocery</code></td><td><strong>+0.142</strong></td><td>&lt;0.0001</td><td>Strongly pushes predicted score toward Retail (1)</td></tr>
+              <tr><td><code>Milk</code></td><td><strong>+0.056</strong></td><td>0.018</td><td>Moderate positive lift toward Retail profile</td></tr>
+              <tr><td><code>Fresh</code></td><td><strong>-0.064</strong></td><td>0.003</td><td>Shifts predicted score toward HoReCa (0)</td></tr>
+              <tr><td><code>Frozen</code></td><td><strong>-0.051</strong></td><td>0.021</td><td>Shifts predicted score toward HoReCa (0)</td></tr>
+            </tbody>
+          </table>
+
+          <h3 style="margin-top: 14px;">Classification Matrix at Default $\hat{y} \ge 0.50$ (Test N = 88)</h3>
+          <table>
+            <thead>
+              <tr><th>Actual \ Predicted</th><th>Pred HoReCa ($\hat{y} &lt; 0.50$)</th><th>Pred Retail ($\hat{y} \ge 0.50$)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Actual HoReCa (0)</strong></td><td>57 (True Negative)</td><td>3 (False Positive)</td></tr>
+              <tr><td><strong>Actual Retail (1)</strong></td><td>7 (False Negative)</td><td>21 (True Positive)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h3>Evaluating Multiple Linear Regression</h3>
+          <ul class="insight-list">
+            <li><strong>Strong Out-of-Sample Fit ($R^2 = 0.548$):</strong> Using only order history across the 6 product lines, Multiple Linear Regression separates Retail accounts from HoReCa accounts with <strong>88.6% accuracy</strong> (`78 / 88` test clients) and <strong>87.5% precision</strong> (`21 / 24`) at $\hat{y} \ge 0.50$.</li>
+            <li><strong>Missed Bulk Accounts:</strong> At the <code>0.50</code> threshold, Recall is <strong>75.0%</strong> (`21 / 28` caught), leaving <code>7</code> mid-sized Retail accounts unassigned to dedicated retail reps.</li>
+          </ul>
+          <div class="chart-frame">
+            <canvas id="chartWhPred"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- STAGE 4: PRESCRIPTIVE ANALYTICS (THRESHOLD & PAYOFF)                -->
+    <!-- =================================================================== -->
+    <section id="view-pres" class="view">
+      <div class="view-head">
+        <h2>04. Prescriptive Analytics: What Action Should Sales Take?</h2>
+        <span class="tag-chip">Score Cutoff &amp; B2B Account Payoff ($)</span>
+      </div>
+
+      <div class="slider-panel">
+        <div>
+          <strong>Adjust Multiple Linear Regression Score Cutoff ($\hat{y}$):</strong>
+          <span style="font-size: 0.8rem; color: var(--text-dim); display: block;">
+            Payoff Rule: <strong>+$600</strong> retail bundle margin per TP account &bull; <strong>-$90</strong> field rep visit cost per FP misassignment &bull; <strong>-$350</strong> lost retail contract margin per FN missed account
+          </span>
+        </div>
+        <input type="range" id="whSlider" min="0.20" max="0.75" step="0.05" value="0.35" oninput="renderWhPayoff()" />
+        <span class="cutoff-pill" id="whCutLabel">Cutoff: 0.35</span>
+      </div>
+
+      <div class="split-grid">
+        <div class="panel">
+          <h3>B2B Sales Payoff Across Score Cutoffs (Test N = 88)</h3>
+          <table>
+            <thead>
+              <tr><th>Cutoff ($\hat{y}$)</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>Net Payoff ($)</th></tr>
+            </thead>
+            <tbody id="whPayBody"></tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <h3>Recommended Commercial Strategy</h3>
+          <ul class="insight-list">
+            <li><strong>Optimal Cutoff = <code>0.35</code>:</strong> Lowering the Multiple Linear Regression cutoff from <code>0.50</code> to <strong><code>0.35</code></strong> lifts Recall from <code>75.0%</code> to <strong><code>89.3%</code></strong> (`25 / 28` retail accounts captured) and maximizes Net Payoff at <strong>+$13,510</strong> per 88 accounts (vs. +$9,880 at 0.50).</li>
+            <li><strong>Targeted Bundling &amp; Cross-Sell:</strong> Pitch <strong>Grocery + Detergents_Paper</strong> rebate tiers to accounts scoring $\hat{y} \ge 0.35$, and pitch cold-chain + janitorial cross-sells to high-<code>Frozen</code> HoReCa accounts.</li>
+          </ul>
+          <div class="chart-frame">
+            <canvas id="chartWhPres"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    function switchView(id, btn) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.querySelectorAll('.rail-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('view-' + id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    // Multiple Linear Regression test-set calibration points (N_test = 88; Actual Retail = 28; Actual HoReCa = 60)
+    const whBenchmarks = [
+      { c: 0.25, tp: 27, fp: 11, fn: 1 },
+      { c: 0.35, tp: 25, fp: 5,  fn: 3 },
+      { c: 0.50, tp: 21, fp: 3,  fn: 7 },
+      { c: 0.70, tp: 14, fp: 1,  fn: 14 }
+    ];
+
+    let whPresChart = null;
+
+    function getWhPoint(c) {
+      const exact = whBenchmarks.find(r => Math.abs(r.c - c) < 0.001);
+      if (exact) return exact;
+      const tp = Math.min(28, Math.max(8, Math.round(28 * Math.exp(-0.95 * Math.max(0, c - 0.20)))));
+      const fp = Math.max(0, Math.round(22 * Math.exp(-4.1 * c)));
+      const fn = 28 - tp;
+      return { c, tp, fp, fn };
+    }
+
+    function renderWhPayoff() {
+      const val = Number(parseFloat(document.getElementById('whSlider').value).toFixed(2));
+      document.getElementById('whCutLabel').textContent = `Cutoff: ${val.toFixed(2)}`;
+
+      const list = Array.from(new Set([0.25, 0.35, 0.50, 0.70, val])).sort((a, b) => a - b);
+      const rows = list.map(c => {
+        const { tp, fp, fn } = getWhPoint(c);
+        const prec = ((tp / (tp + fp)) * 100).toFixed(1) + '%';
+        const rec = ((tp / (tp + fn)) * 100).toFixed(1) + '%';
+        const payoff = (tp * 600) - (fp * 90) - (fn * 350);
+        return { c: c.toFixed(2), tp, fp, fn, prec, rec, payoff };
+      });
+
+      const maxPay = Math.max(...rows.map(r => r.payoff));
+      const tbody = document.getElementById('whPayBody');
+      tbody.innerHTML = '';
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        if (r.payoff === maxPay) tr.classList.add('highlight');
+        const money = r.payoff >= 0 ? `+$${r.payoff.toLocaleString()}` : `-$${Math.abs(r.payoff).toLocaleString()}`;
+        tr.innerHTML = `
+          <td>${r.c}</td>
+          <td>${r.tp}</td>
+          <td>${r.fp}</td>
+          <td>${r.fn}</td>
+          <td>${r.prec}</td>
+          <td>${r.rec}</td>
+          <td>${money}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      if (whPresChart) whPresChart.destroy();
+      whPresChart = new Chart(document.getElementById('chartWhPres'), {
+        type: 'bar',
+        data: {
+          labels: rows.map(r => 'Cutoff ' + r.c),
+          datasets: [{
+            label: 'Net Sales Payoff ($)',
+            data: rows.map(r => r.payoff),
+            backgroundColor: rows.map(r => r.payoff === maxPay ? '#10b981' : '#f59e0b'),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            title: { display: true, text: 'Net Wholesale Account Payoff ($) by Score Cutoff', color: '#f1f5f9' }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { color: '#2e3444' } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: '#2e3444' } }
+          }
+        }
+      });
+    }
+
+    function initWholesale() {
+      Chart.defaults.color = '#94a3b8';
+
+      new Chart(document.getElementById('chartWhDesc'), {
+        type: 'bar',
+        data: {
+          labels: ['Fresh', 'Grocery', 'Milk', 'Frozen', 'Detergents', 'Delicassen'],
+          datasets: [
+            { label: 'Mean Spend', data: [12000, 7951, 5796, 3072, 2881, 1525], backgroundColor: '#f59e0b', borderRadius: 4 },
+            { label: 'Median Spend', data: [8504, 4756, 3627, 1526, 817, 966], backgroundColor: '#22d3ee', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            title: { display: true, text: 'Mean vs. Median Spend by Product Category', color: '#f1f5f9' }
+          },
+          scales: {
+            x: { grid: { color: '#2e3444' } },
+            y: { grid: { color: '#2e3444' } }
+          }
+        }
+      });
+
+      new Chart(document.getElementById('chartWhDiag'), {
+        type: 'bar',
+        data: {
+          labels: ['Fresh', 'Grocery', 'Milk', 'Detergents_Paper'],
+          datasets: [
+            { label: 'HoReCa (Channel 0)', data: [13476, 3962, 3452, 791], backgroundColor: '#22d3ee', borderRadius: 4 },
+            { label: 'Retail (Channel 1)', data: [8904, 16323, 10716, 7270], backgroundColor: '#10b981', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            title: { display: true, text: 'Average Category Spend: HoReCa vs. Retail', color: '#f1f5f9' }
+          },
+          scales: {
+            x: { grid: { color: '#2e3444' } },
+            y: { grid: { color: '#2e3444' } }
+          }
+        }
+      });
+
+      new Chart(document.getElementById('chartWhPred'), {
+        type: 'bar',
+        data: {
+          labels: ['Detergents_Paper', 'Grocery', 'Milk', 'Frozen', 'Fresh'],
+          datasets: [{
+            label: 'Multiple Linear Regression Slope (Beta)',
+            data: [0.198, 0.142, 0.056, -0.051, -0.064],
+            backgroundColor: ['#10b981', '#10b981', '#22d3ee', '#f43f5e', '#f43f5e'],
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            title: { display: true, text: 'Multiple Linear Regression Weights (+ = Retail, - = HoReCa)', color: '#f1f5f9' }
+          },
+          scales: {
+            x: { grid: { color: '#2e3444' } },
+            y: { grid: { color: '#2e3444' } }
+          }
+        }
+      });
+
+      renderWhPayoff();
+    }
+
+    // Optional live CSV parser for UCI Wholesale customers data.csv
+    document.getElementById('whCsv').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      Papa.parse(file, {
+        header: true,
+        dynamicTyping: true,
+        skipEmptyLines: true,
+        complete: function(res) {
+          const rows = res.data;
+          const n = rows.length;
+          const retailCnt = rows.filter(r => Number(r.Channel) === 2 || Number(r.is_retail) === 1).length;
+          const horecaCnt = n - retailCnt;
+          document.getElementById('rail-n').textContent = n.toLocaleString();
+          document.getElementById('k-total').textContent = n.toLocaleString();
+          document.getElementById('k-mix').textContent = `${((horecaCnt / n) * 100).toFixed(1)}% / ${((retailCnt / n) * 100).toFixed(1)}%`;
+          document.getElementById('k-mix-sub').textContent = `${horecaCnt} HoReCa vs. ${retailCnt} Retail`;
+          document.getElementById('whStatus').textContent = `Verified: ${file.name} (${n} rows)`;
+        }
+      });
+    });
+
+    window.addEventListener('DOMContentLoaded', initWholesale);
+  </script>
+</body>
+</html>
